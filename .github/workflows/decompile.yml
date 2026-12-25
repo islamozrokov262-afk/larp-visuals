@@ -17,26 +17,20 @@ jobs:
       - name: Download tools
         run: |
           mkdir -p tools
-          wget -q -O tools/vineflower.jar \
-            https://github.com/Vineflower/vineflower/releases/download/1.12.0/vineflower-1.12.0.jar
-          wget -q -O tools/tiny-remapper.jar \
-            https://maven.fabricmc.net/net/fabricmc/tiny-remapper/0.10.4/tiny-remapper-0.10.4-fat.jar
-          wget -q -O tools/yarn.jar \
-            https://maven.fabricmc.net/net/fabricmc/yarn/1.21.11+build.6/yarn-1.21.11+build.6-v2.jar
+          wget -q -O tools/vineflower.jar https://github.com/Vineflower/vineflower/releases/download/1.12.0/vineflower-1.12.0.jar
+          wget -q -O tools/tiny-remapper.jar https://maven.fabricmc.net/net/fabricmc/tiny-remapper/0.10.4/tiny-remapper-0.10.4-fat.jar
+          wget -q -O tools/yarn.jar https://maven.fabricmc.net/net/fabricmc/yarn/1.21.11+build.6/yarn-1.21.11+build.6-v2.jar
           mkdir -p mappings
-          cd mappings && unzip -q -o ../tools/yarn.jar
+          cd mappings
+          unzip -q -o ../tools/yarn.jar
           cd ..
-          ls -la tools/ mappings/
+          echo "=== Yarn contents ==="
+          find mappings -name "*.tiny" -o -name "*.tinyv2"
 
       - name: Find JAR
         id: find
         run: |
-          # Ищем .jar в корне или в папках mod/, libs/, jar/
-          # Исключаем libs/ (там baritone/jna — их не надо)
-          JAR=$(find . -maxdepth 2 -name "*.jar" \
-            -not -path "./libs/*" \
-            -not -path "./tools/*" \
-            -not -path "./.git/*" | head -1)
+          JAR=$(find . -maxdepth 2 -name "*.jar" -not -path "./libs/*" -not -path "./tools/*" -not -path "./.git/*" | head -1)
           if [ -z "$JAR" ]; then
             echo "::error::JAR not found! Put your mod jar in the repo root."
             exit 1
@@ -46,11 +40,13 @@ jobs:
 
       - name: Remap intermediary -> Yarn
         run: |
-          java -jar tools/tiny-remapper.jar \
-            "${{ steps.find.outputs.jar }}" \
-            remapped.jar \
-            mappings/mappings.tiny \
-            intermediary named
+          MAPPINGS=$(find mappings -name "mappings.tiny" | head -1)
+          if [ -z "$MAPPINGS" ]; then
+            echo "::error::mappings.tiny not found!"
+            exit 1
+          fi
+          echo "Using mappings: $MAPPINGS"
+          java -jar tools/tiny-remapper.jar "${{ steps.find.outputs.jar }}" remapped.jar "$MAPPINGS" intermediary named
 
       - name: Decompile with Vineflower
         run: |
